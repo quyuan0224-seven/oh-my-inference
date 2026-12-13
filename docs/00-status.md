@@ -9,7 +9,7 @@
 - 版本：mini_vllm 当前基线；V1 开发中
 - 当前里程碑：M1 MVP-A（范围与验收见 [02 §10](02-mini-inference-design-proposal.md)）
 - 测试：`python3 -m unittest discover -v` -> 7 passed
-- 最后更新：2026-11-21
+- 最后更新：2026-12-13
 
 ## M1 小步计划
 
@@ -43,6 +43,7 @@
 | 日期 | 决策 | 原因 / 取舍 |
 |---|---|---|
 | 2026-11-14 | 先实现 mini_vllm 初版，再接 V1 | 先固定模块边界，避免一次引入太多概念 |
+| 2026-12-13 | Commit message 描述统一用中文，type/scope 保持英文 | 与项目文档语言一致，同时兼容 Conventional Commits 工具 |
 | 2026-11-21 | 状态单独记账，设计归 `docs/02` | 避免状态文档与设计文档重复；多主机只需同步一份状态 |
 | 2026-11-21 | 直接把 `v0_1` 重命名为 `mini_vllm`，不保留旧命名 | 避免双包维护；后续直接在 `mini_vllm/` 上演进 |
 
@@ -52,7 +53,8 @@
 
 | 日期 | 主机 / agent | 变更 | 验证 |
 |---|---|---|---|
+| 2026-12-13 | localhost / opencode | 历史 commit message 统一改为中文；`AGENTS.md` 约定此后提交描述使用中文 | 重写前后各提交 tree 完全一致；`unittest discover` 7 passed |
 | 2026-11-21 | seven-z790-eagle / opencode | S1：批量契约重构（`ScheduledRequest`、`SchedulerOutput`、`ModelRunnerOutput`、`step()` 返回列表） | 行为不变；`unittest discover` 7 passed；example 输出一致 |
 | 2026-11-21 | seven-z790-eagle / opencode | S0：`v0_1/` -> `mini_vllm/`，更新导入、命令、文档路径和命名 | `unittest discover` 4 passed；example 可运行 |
 | 2026-11-21 | seven-z790-eagle / opencode | 建立状态板；删除与 `docs/02` 重复的 roadmap 内容 | 文档链接检查通过；4 tests passed |
-| 2026-11-14 | — | mini_vllm 初版基线 | commit `7bb88e7`；4 tests passed |
+| 2026-11-14 | — | mini_vllm 初版基线 | commit `d550468`；4 tests passed |

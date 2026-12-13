@@ -18,7 +18,7 @@
 - 不做无关重构；先正确，后性能
 - 测试：`python3 -m unittest discover -v`，必须全绿
 - 完成任务：更新状态页的任务状态 + 在“变更日志”加一行，代码和文档同一次 commit
-- 提交信息用 Conventional Commits，例如 `feat(scheduler): add token budget`
+- 提交信息用 Conventional Commits，描述用中文（type/scope 保持英文），例如 `feat(scheduler): 增加 token budget`
 
 ## 不能破坏的 invariants
 
