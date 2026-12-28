@@ -7,8 +7,8 @@
 
 - [Roadmap V1.0](06-roadmap.md#baseline) 已锁定，规划快照为 `roadmap-v1.0`。M5 专项与各阶段的技术选型保留调整空间。
 - [mini_vllm 基线](03-mini-vllm-design-and-implementation.md) 已完成 S1 批量契约。调度器仍按先来先服务串行执行。
-- 当前处于 M1 MVP-A，下一组任务为 [M1-A 调度](06-roadmap.md#m1-a)（S2～S4）。
-- 下一步从 [Scheduler 专题](07-development-workflow.md#scheduler) 的双请求样例开始，先推演 S2 的设计。框架对照已有静态源码依据，真实 GPU 性能待测。
+- 当前进入 [M1-A 调度](06-roadmap.md#m1-a)（S2～S4）。S2 从问题定义、原理与双请求基线开始，尚未改动调度器。
+- [Scheduler 专题](08-m1-a-scheduler.md) 已复现 S1 的四组串行基线。下一步手算双请求的第 2 步，提出 S2 初稿后再[对照框架源码](07-development-workflow.md#scheduler)。真实 GPU 性能待测。
 - 测试 `python3 -m unittest discover -v` 通过 7 项。
 - 最后更新于 2026-12-28。
 
@@ -20,7 +20,7 @@
 |---|---|---|---|
 | S0 | 重命名 `v0_1` -> `mini_vllm` | — | ✅ 已完成 |
 | S1 | 批量契约重构 | S0 | ✅ 已完成 |
-| S2 | 多请求 logical batch | S1 | 待开始 |
+| S2 | 多请求 logical batch | S1 | 进行中（原理与推演） |
 | S3 | chunked prefill | S2 | 待开始 |
 | S4 | token budget | S3 | 待开始 |
 | S5 | BlockPool | S4 | 待开始 |
@@ -35,6 +35,7 @@
 
 | 任务 | 主机 / agent | 分支 | 状态 |
 |---|---|---|---|
+| S2 · 调度原理与串行基线 | seven-z790-eagle / Codex | `task/S2-seven-z790-eagle` | 基线已完成（本地），待自主推演 |
 | PLAN02 · 锁定 Roadmap V1.0 | seven-z790-eagle / Codex | `task/PLAN02-seven-z790-eagle` | 已完成（本地） |
 | PLAN01 · 项目规划与专题研究流程 | seven-z790-eagle / Codex | `task/PLAN01-seven-z790-eagle` | 已完成（本地） |
 
@@ -64,6 +65,7 @@
 
 | 日期 | 主机 / agent | 变更 | 验证 |
 |---|---|---|---|
+| 2026-12-28 | seven-z790-eagle / Codex | 进入 M1-A，记录 S2 的问题、串行等待实验和第 2 步推演题 | S1 四组结果与逐步 KV 状态核对通过，单测 7 项通过。未实现 S2 多请求调度 |
 | 2026-12-28 | seven-z790-eagle / Codex | PLAN02 锁定 Roadmap V1.0，补充变更确认、候选方向记录和逐项验收流程 | 7 项单测通过，文档相对链接检查通过。对比 `675e3ab`，阶段交付、任务依赖与进度均未变更 |
 | 2026-12-28 | seven-z790-eagle / Codex | PLAN01 新增 04～07，明确双线实践、能力目标和阶段验收，补充 Scheduler 推演样例。引擎和 S0～S11 进度不变 | 单测 7 项通过，S1 双请求轨迹复现，文档相对链接检查通过。S2～S4 为预期行为，GPU 待测 |
 | 2026-12-13 | localhost / opencode | 历史 commit message 统一改为中文；`AGENTS.md` 约定此后提交描述使用中文 | 重写前后各提交 tree 完全一致；`unittest discover` 7 passed |

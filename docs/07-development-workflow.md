@@ -90,6 +90,8 @@
 
 **问题**　A 正在解码时 B 到达。什么条件下可以让 B 提早获得首个 token，同时让 A 持续生成？先做 [M1-A](06-roadmap.md#m1-a) 的 S2 推演，分块与预算分别留到 S3、S4。
 
+先用[串行等待实验](08-m1-a-scheduler.md)观察 B 为什么等待，再回到这里核对轨迹和框架实现。
+
 ### 先独立推演
 
 1. A 的 prompt 是 `hi`，生成 4 个 token。A 完成第一步后加入 B，prompt 为 `world`，生成 2 个 token。用 greedy，关闭停止字符。画出每一步的 waiting、running、计算位置、采样位置和各请求 KV 长度。

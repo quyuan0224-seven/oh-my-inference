@@ -14,7 +14,7 @@
 | 哪些目标已锁定，每阶段怎样验收 | [06 · Roadmap V1.0 与验收](docs/06-roadmap.md#baseline) |
 | 如何推演、比较、实验与复盘 | [07 · 开发与专题研究流程](docs/07-development-workflow.md) |
 
-**首个专题**　[从串行调度到 Continuous Batching](docs/07-development-workflow.md#scheduler)。A 已经开始生成，B 中途到达。如何让 B 尽早拿到首个 token，同时让 A 继续平稳生成？
+**首个专题**　[从串行调度到 Continuous Batching](docs/08-m1-a-scheduler.md)。A 已经开始生成，B 中途到达。如何让 B 尽早拿到首个 token，同时让 A 继续平稳生成？
 
 ## 运行 mini_vllm
 
