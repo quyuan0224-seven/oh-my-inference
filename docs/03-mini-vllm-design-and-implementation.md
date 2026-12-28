@@ -562,13 +562,8 @@ Demo 输出中的文本是随机权重产生的乱码，这是预期行为。观
 - Server 单线程、无流式；
 - 没有性能指标、没有真实 tokenizer。
 
-### 建议的演进顺序
+### 从基线继续
 
-1. **多请求 batching**：Scheduler 维护多个 running，ModelRunner 一次处理一批；
-2. **token budget**：统一 prefill/decode 为 `{request_id: num_new_tokens}`；
-3. **paged KV cache**：BlockPool + block table；
-4. **prefix caching**：block hash + 引用计数；
-5. **preemption**：KV 不足时释放 + 重算；
-6. **真实模型**：替换 toy model 和 tokenizer。
+先用 [Scheduler 双请求样例](07-development-workflow.md#scheduler) 观察串行执行，推演多请求如何在同一步推进。自研引擎在既有模块边界上演进，框架对照和性能实验在独立环境进行。
 
-每一步都只改一层，保持 mini_vllm 的模块边界不变。V1 的详细设计见 [02-mini-inference-design-proposal.md](02-mini-inference-design-proposal.md)。
+技术选择见 [V1 设计稿](02-mini-inference-design-proposal.md)，阶段顺序和验收见 [路线图](06-roadmap.md)，最新进度见 [状态页](00-status.md)。

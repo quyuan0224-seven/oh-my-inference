@@ -1,15 +1,26 @@
-# 从 vLLM 到最小 Inference Engine
+# oh-my-inference
 
-> 调研基准：2026-11，vLLM 0.33.x / V1 主线。
-> 当前进度：**mini_vllm 当前基线已实现**；V1（paged KV、continuous batching、prefix caching 等）开发中。
+面向推理优化岗位的长期实践项目。用自研引擎 `mini_vllm` 理解每个核心机制，对照 **vLLM 和 SGLang** 的设计，在真实负载上检验自己的判断。
 
-## 先看什么
+两条路线围绕同一个问题推进。自研侧先用最小实现验证正确性，成熟框架侧通过源码、性能基线与改动前后的实验，找出收益和代价。
 
-### 1. mini_vllm：模块齐全、实现极简
+## 从哪里开始
+
+| 想了解什么 | 入口 |
+|---|---|
+| 现在做到哪里，谁在做 | [00 · 项目状态与任务认领](docs/00-status.md) |
+| 为什么自己写引擎，实验在哪里做 | [04 · 项目定位与长期目标](docs/04-project-vision.md) |
+| 岗位要求哪些能力，怎样证明掌握 | [05 · 岗位画像与能力地图](docs/05-capability-map.md) |
+| 每个阶段交付什么，怎样验收 | [06 · 里程碑与验收](docs/06-roadmap.md) |
+| 如何推演、比较、实验与复盘 | [07 · 开发与专题研究流程](docs/07-development-workflow.md) |
+
+**首个专题**　[从串行调度到 Continuous Batching](docs/07-development-workflow.md#scheduler)。A 已经开始生成，B 中途到达。如何让 B 尽早拿到首个 token，同时让 A 继续平稳生成？
+
+## 运行 mini_vllm
 
 [mini_vllm 快速开始](mini_vllm/README.md) · [mini_vllm 设计与实现](docs/03-mini-vllm-design-and-implementation.md)
 
-mini_vllm 保留了所有核心高层模块，只是把内部实现压缩到最小：
+S1 基线的接口能表达批量请求，调度器仍然逐个处理请求。模型是随机权重的单层单头 Attention，观察示例时重点看调度阶段、计算进度与 KV 回收。
 
 ```text
 Server
@@ -40,17 +51,15 @@ mini_vllm/
 - 最小 HTTP `/generate`；
 - prefill/decode 与 full-forward 的 KV cache 正确性测试。
 
-快速运行（当前环境只有 `python3`，没有 `python` 别名）：
+在仓库根目录使用 Python 3.10 或更高版本运行。自研引擎在 M0～M2 只依赖标准库。
 
 ```bash
 python3 -m mini_vllm.examples.prefill_decode_kv_cache_trace --max-tokens 6 --temperature 0.8
-python3 -m unittest mini_vllm.tests.test_engine -v
+python3 -m unittest discover -v
 python3 -m mini_vllm.serving.server --port 8000
 ```
 
-mini_vllm 刻意不做的：continuous batching、paged KV cache、prefix caching、preemption、真实模型、TP/DP、流式输出。这些是 V1 的内容，不是 mini_vllm 的遗漏。
-
-### 2. vLLM 调研与 V1 设计（后续蓝图）
+## 技术背景
 
 1. [vLLM 架构与核心模块调研](docs/01-vllm-architecture-research.md)
    - vLLM 的分层与进程模型
@@ -61,22 +70,9 @@ mini_vllm 刻意不做的：continuous batching、paged KV cache、prefix cachin
 2. [最小 Custom Inference 设计方案（V1 讨论稿）](docs/02-mini-inference-design-proposal.md)
    - paged KV cache / block table
    - continuous batching 与 token-budget scheduler
-   - 正确性验证、里程碑、技术取舍
+   - 正确性验证、伪代码与技术取舍
 
-### 3. 多主机协作与记账
+3. [mini_vllm 设计与实现](docs/03-mini-vllm-design-and-implementation.md)
+   - 从 HTTP 入口到模型计算的执行路径和基线测试
 
-后续可能在不同主机上开发。开始前读：
-
-- [AGENTS.md](AGENTS.md)：硬性开发约定；
-- [项目状态与任务认领](docs/00-status.md)：当前进度、任务认领、决策和变更日志。
-
-设计方向和里程碑以 [V1 设计方案](docs/02-mini-inference-design-proposal.md) 为准；状态页只记录执行状态，不重复设计内容。
-
-## 版本关系
-
-| 版本 | 已实现 | 目的 |
-|---|---|---|
-| mini_vllm | ✅ | 建立 server → engine core → scheduler / kv cache / model runner 的最基础认知 |
-| V1 | 设计稿 | 加入 paged KV、continuous batching、prefix caching、preemption 等 |
-
-mini_vllm 的代码在 [`mini_vllm/`](mini_vllm/)，V1 的设计在 [`docs/`](docs/)。
+多主机协作前先读 [AGENTS.md](AGENTS.md) 和[状态页](docs/00-status.md)。技术方案见设计稿，阶段范围和验收以[路线图](docs/06-roadmap.md)为准。

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> 只保留硬性约定。当前状态、任务认领和历史在 [docs/00-status.md](docs/00-status.md)。
+> 只保留硬性约定。[状态与认领](docs/00-status.md) · [里程碑与验收](docs/06-roadmap.md) · [专题研究流程](docs/07-development-workflow.md)
 
 ## 开工前
 
@@ -12,7 +12,8 @@
 ## 硬性规则
 
 - 只做当前里程碑范围内的任务；改范围先更新状态页
-- Python >= 3.10，M0–M2 只用标准库
+- 每个核心机制都要能独立实现，对照 vLLM 和 SGLang，通过实验形成自己的判断
+- Python >= 3.10，M0–M2 的自研引擎和测试只用标准库。真实框架实验使用独立环境
 - 分层：`serving -> engine -> model`，`model` 不反向依赖 `engine`
 - 改公共契约必须同步 `engine/types.py`、实现、测试和文档
 - 不做无关重构；先正确，后性能

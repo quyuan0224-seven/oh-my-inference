@@ -1,8 +1,8 @@
 # 最小 Custom Inference 设计方案（讨论稿）
 
-> 状态：**V1 设计讨论稿**。mini_vllm 已按“模块齐全、实现极简”的方式实现，见 [mini_vllm 设计与实现](03-mini-vllm-design-and-implementation.md)（代码在 [`mini_vllm/`](../mini_vllm/)）。  
-> 目标：用尽可能小的代码量，把 vLLM V1 的核心执行流表达清楚；不是做一个能跑真实模型的推理框架。  
-> 前置阅读：[vLLM 架构与核心模块调研](01-vllm-architecture-research.md)
+> **V1 技术设计稿**。本文用最小实现解释自研引擎的核心执行流，保留模块方案、伪代码和技术取舍。实际接口见 [mini_vllm 设计与实现](03-mini-vllm-design-and-implementation.md) 和 [engine/types.py](../mini_vllm/engine/types.py)。
+>
+> [vLLM 调研](01-vllm-architecture-research.md) · [项目定位](04-project-vision.md) · [里程碑与验收](06-roadmap.md) · [任务进度](00-status.md)
 
 ---
 
@@ -41,9 +41,7 @@ Request  ->  Scheduler  ->  KVCacheManager/BlockPool
 **MVP-A 不做**：preemption、prefix caching、真实模型、TP、HTTP server、CUDA、性能优化。  
 **MVP-B（确认后再做）**：preemption / recompute，可选 prefix caching。
 
-先确认第 13 节的 Q1（技术栈）、Q2（是否首版抢占）、Q3（是否首版 prefix caching）即可开始 M1。
-
-> 快速评审路径：第 0 节 → 第 4 节（路线）→ 第 6.5 节（调度器）→ 第 7 节（例子）→ 第 10 节（里程碑）→ 第 13 节（问题）。其余章节是实现前的参考细节。
+这些取舍限定自研引擎的第一阶段。既有 HTTP 入口保留，真实模型、GPU 及成熟框架性能实验可以在独立环境并行开展。调度专题建议先读 §6.5、§7、§9，再用[对照样例](07-development-workflow.md#scheduler)检验推演。
 
 ---
 
@@ -201,7 +199,7 @@ Toy model 的随机权重输出是乱码，不能靠肉眼判断对错。必须�
 │    ├── ModelRunner.execute(SchedulerOutput)                 │
 │    │     ├── for each scheduled request:                    │
 │    │     │     ToyTransformer.forward_paged(...)            │
-│    │     │     Sampler.sample(logits)                       │
+│    │     │     if needs_logits: Sampler.sample(logits)      │
 │    │     └── ModelRunnerOutput                              │
 │    ├── Scheduler.update_from_output(...)                    │
 │    │     ├── num_computed_tokens += n                       │
@@ -210,8 +208,8 @@ Toy model 的随机权重输出是乱码，不能靠肉眼判断对错。必须�
 │    │     └── free finished KV blocks                        │
 │    └── output tokens / finished requests                    │
 │                                                             │
-│  generate(prompts)                                          │
-│    └── add all -> loop step() until no unfinished requests  │
+│  generate(prompt)                                           │
+│    └── require idle -> add one -> step() until finished     │
 └─────────────────────────────────────────────────────────────┘
           │                                   ▲
           ▼                                   │
@@ -486,7 +484,7 @@ def schedule():
         n = min(request.num_uncomputed_tokens, token_budget)
 
         if not kv_cache_manager.allocate_slots(request, n):
-            break  # 先不抢占，等 running 释放
+            raise KVExhausted(...)  # 未出队，保留请求和失败上下文
 
         waiting.popleft()
         request.status = RUNNING
@@ -522,14 +520,16 @@ def update_from_output(scheduler_output, model_output):
     for item in scheduler_output.scheduled:
         request = item.request
 
-        # 1. 推进已计算 token 数
+        # 1. 每个请求按 needs_logits 产生一个或零个 token
+        new_tokens = model_output.sampled_token_ids.get(request.request_id, [])
+        if len(new_tokens) != int(item.needs_logits):
+            raise RuntimeError("unexpected sampled token count")
+
+        # 2. 推进已计算 token 数，追加采样结果
         #    Mini 选择“执行成功后再推进”，比 vLLM 的乐观推进更直观。
         request.num_computed_tokens += item.num_new_tokens
 
-        # 2. 追加采样结果
-        new_tokens = model_output.sampled_token_ids.get(request.request_id, [])
-        for token in new_tokens:
-            request.output_token_ids.append(token)
+        request.output_token_ids.extend(new_tokens)
 
         # 3. 判断结束
         finished = False
@@ -547,11 +547,7 @@ def update_from_output(scheduler_output, model_output):
                 finished = True
                 finish_reason = "length"
 
-        # 4. 如果 needs_logits 却没有采样结果，说明契约被破坏
-        if item.needs_logits and not new_tokens:
-            raise RuntimeError("missing sampled token")
-
-        # 5. 结束则释放 KV
+        # 4. 结束则释放 KV
         if finished:
             request.finish_reason = finish_reason
             request.status = FINISHED_*
@@ -682,7 +678,7 @@ LLMEngine:
 
   add_request(prompt, sampling_params) -> request_id
   step() -> list[StepOutput]
-  generate(prompts, sampling_params) -> list[RequestOutput]
+  generate(prompt, sampling_params) -> RequestOutput
   has_unfinished_requests()
 ```
 
@@ -691,6 +687,8 @@ LLMEngine:
 ```text
 scheduler_output = scheduler.schedule()
 if scheduler_output.is_empty:
+    if scheduler.has_requests():
+        raise RuntimeError("no progress")
     return []
 
 model_output = model_runner.execute(scheduler_output)
@@ -701,15 +699,17 @@ for core_output in core_outputs:
     ...
 ```
 
-`generate()`：
+同步 `generate()` 只在引擎空闲时接收一个请求。多请求使用 `add_request()` 和 `step()` 或 `run_until_idle()`。当前实现见 [EngineCore.generate](../mini_vllm/engine/core.py#L129)。
 
 ```text
-request_ids = [add_request(p) for p in prompts]
+if has_unfinished_requests():
+    raise RuntimeError("generate() requires an idle engine")
+request_id = add_request(prompt, sampling_params)
 
-while has_unfinished_requests():
-    step()
-
-return [final_output[rid] for rid in request_ids]
+while True:
+    for result in step():
+        if result.request_id == request_id and result.finished:
+            return make_request_output(result)
 ```
 
 第一版不需要 `OutputProcessor` 类；`LLMEngine` 直接组装 `StepOutput` / `RequestOutput` 即可。但要在文档中说明：真实 vLLM 的增量 detokenize、stop string、streaming 都在 `OutputProcessor` 里。
@@ -849,16 +849,13 @@ engine.step():
     model_output = model_runner.execute(scheduler_output)
     core_outputs = scheduler.update_from_output(scheduler_output, model_output)
 
-    step_outputs = []
-    for out in core_outputs:
-        if out.new_token_ids or out.finished:
-            step_outputs.append(make_step_output(out))
-    return step_outputs
+    # 中间分块也报告计算进度，new_token_ids 为空。
+    return [make_step_output(out) for out in core_outputs]
 ```
 
 ### 8.3 `schedule`
 
-见 6.5 节。第一版不包含抢占，running 循环里分配失败直接报错。
+见 6.5 节。第一版不包含抢占。running 和 waiting 路径的 KV 分配失败都要显式报错。
 
 ### 8.4 paged forward
 
@@ -1019,6 +1016,11 @@ assert 两者 token 序列完全一致
 
 ## 10. 里程碑与验收
 
+当前范围、阶段拆分和验收统一维护在 [06 · 里程碑与验收](06-roadmap.md)。下面保留初稿，便于追溯 M0～M5 的技术选择。
+
+<details>
+<summary>展开原始设计中的里程碑草案</summary>
+
 ### M0：调研 + 设计 + mini_vllm 初版（已完成）
 
 交付：
@@ -1108,6 +1110,8 @@ assert 两者 token 序列完全一致
 
 第一版不碰。
 
+</details>
+
 ---
 
 ## 11. 目录结构
@@ -1121,7 +1125,11 @@ oh_my_inference/
 │   ├── 00-status.md
 │   ├── 01-vllm-architecture-research.md
 │   ├── 02-mini-inference-design-proposal.md
-│   └── 03-mini-vllm-design-and-implementation.md
+│   ├── 03-mini-vllm-design-and-implementation.md
+│   ├── 04-project-vision.md
+│   ├── 05-capability-map.md
+│   ├── 06-roadmap.md
+│   └── 07-development-workflow.md
 ├── mini_vllm/                  # 当前实现，按 M1 小步演进
 │   ├── __init__.py
 │   ├── config.py               # M1 新增
@@ -1162,14 +1170,14 @@ oh_my_inference/
 
 ---
 
-## 13. 需要一起确认的问题
+## 13. 原始方案与备选项
+
+本节记录立项时讨论的选项。M1 已按纯 Python、无抢占、无前缀缓存的范围推进，具体模型参数在 S9 评审。
 
 ### Q1. 首版技术栈
 
 - **推荐：纯 Python + toy model**。零依赖，控制流最清楚，适合建立认知。
 - 备选：直接 PyTorch + tiny GPT。更接近真实模型，但会同时引入 tensor shape、mask、设备管理等问题。
-
-你更希望“先看懂”，还是“先跑真模型”？
 
 ### Q2. 首版是否包含 preemption
 
@@ -1199,14 +1207,7 @@ oh_my_inference/
 
 ---
 
-## 14. 建议的讨论顺序
-
-1. 先确认 **Q1（技术栈）** 和 **Q2（是否首版抢占）**，这两个决定 M1 的范围。
-2. 再确认 **Q3（prefix caching）** 是否进入 M1；我建议不进入。
-3. 最后确认 **Q5（交付形态）**，然后开始写 M1。
-4. M1 完成后再讨论 M2/M3，不要现在就把真实模型、TP、serving 全排进去。
-
-如果按推荐选项，M1 的边界就是：
+## 14. M1 自研范围小结
 
 ```text
 纯 Python + toy model
