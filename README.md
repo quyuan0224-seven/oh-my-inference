@@ -11,7 +11,7 @@
 | 现在做到哪里，谁在做 | [00 · 项目状态与任务认领](docs/00-status.md) |
 | 为什么自己写引擎，实验在哪里做 | [04 · 项目定位与长期目标](docs/04-project-vision.md) |
 | 岗位要求哪些能力，怎样证明掌握 | [05 · 岗位画像与能力地图](docs/05-capability-map.md) |
-| 每个阶段交付什么，怎样验收 | [06 · 里程碑与验收](docs/06-roadmap.md) |
+| 哪些目标已锁定，每阶段怎样验收 | [06 · Roadmap V1.0 与验收](docs/06-roadmap.md#baseline) |
 | 如何推演、比较、实验与复盘 | [07 · 开发与专题研究流程](docs/07-development-workflow.md) |
 
 **首个专题**　[从串行调度到 Continuous Batching](docs/07-development-workflow.md#scheduler)。A 已经开始生成，B 中途到达。如何让 B 尽早拿到首个 token，同时让 A 继续平稳生成？
