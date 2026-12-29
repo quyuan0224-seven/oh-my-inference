@@ -2,7 +2,7 @@
 
 > **V1 技术设计稿**。本文用最小实现解释自研引擎的核心执行流，保留模块方案、伪代码和技术取舍。实际接口见 [mini_vllm 设计与实现](03-mini-vllm-design-and-implementation.md) 和 [engine/types.py](../mini_vllm/engine/types.py)。
 >
-> [vLLM 调研](01-vllm-architecture-research.md) · [项目定位](04-project-vision.md) · [里程碑与验收](06-roadmap.md) · [任务进度](00-status.md)
+> [vLLM 调研](01-vllm-architecture-research.md) · [项目定位](04-project-vision.md) · [里程碑与验收](06-roadmap.md) · [项目进展](00-status.md)
 
 ---
 

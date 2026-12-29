@@ -1,6 +1,6 @@
 # M1-A · 推理调度
 
-[阶段验收](06-roadmap.md#m1-a) · [研究流程](07-development-workflow.md) · [任务进度](00-status.md)
+[阶段验收](06-roadmap.md#m1-a) · [研究流程](07-development-workflow.md) · [项目进展](00-status.md)
 
 ## S2 · B 为什么要等 A 生成完？
 
