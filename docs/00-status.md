@@ -35,6 +35,7 @@
 
 | 任务 | 主机 / agent | 分支 | 状态 |
 |---|---|---|---|
+| SYNC01 · 合入 S2 基线并更新默认开发分支约定 | seven-z790-eagle / Codex | `main` | 进行中 |
 | S2 · 调度原理与串行基线 | seven-z790-eagle / Codex | `task/S2-seven-z790-eagle` | 基线已完成（本地），待自主推演 |
 | PLAN02 · 锁定 Roadmap V1.0 | seven-z790-eagle / Codex | `task/PLAN02-seven-z790-eagle` | 已完成（本地） |
 | PLAN01 · 项目规划与专题研究流程 | seven-z790-eagle / Codex | `task/PLAN01-seven-z790-eagle` | 已完成（本地） |
